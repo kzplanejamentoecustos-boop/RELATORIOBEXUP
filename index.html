@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Efetivo — CSD / CTC Infra</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
+  import {
+    getFirestore, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy
+  } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCk1hdv3h8A2gDOcaZDRuRtceDiG2bvXOc",
+    authDomain: "kz-planejamento-e-custos.firebaseapp.com",
+    projectId: "kz-planejamento-e-custos",
+    storageBucket: "kz-planejamento-e-custos.firebasestorage.app",
+    messagingSenderId: "755715307647",
+    appId: "1:755715307647:web:6573d0437b23b880bae74a",
+    measurementId: "G-YD64M53C0S"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const COLLECTION_NAME = "Controle de efetivo (BEXUP)";
+
+  window.firebaseReadyPromise = Promise.resolve({
+    db, collection, doc, setDoc, addDoc, getDocs, getDoc, query, orderBy, COLLECTION_NAME
+  });
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F5F3EE;
+    --surface:#FFFFFF;
+    --ink:#1C2126;
+    --ink-soft:#6B7280;
+    --line:#E6E1D8;
+    --accent:#1868AC;
+    --accent-2:#2FA39B;
+    --accent-soft:#E8F1F8;
+    --ok:#1E9E5A;
+    --ok-soft:#E5F7ED;
+    --warn:#E8871E;
+    --warn-soft:#FDF1E1;
+    --neutral:#9AA1AC;
+    --neutral-soft:#EFEEEA;
+    --danger:#D6484A;
+    --danger-soft:#FBE9E9;
+    --shadow: 0 1px 2px rgba(28,33,38,.04), 0 6px 18px rgba(28,33,38,.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Manrope', sans-serif;
+    font-size:14.5px;
+    line-height:1.55;
+  }
+  h1,h2,h3,.headline{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    letter-spacing:-0.01em;
+  }
+
+  header.top{
+    background:linear-gradient(135deg, #10202E 0%, #163D57 55%, #1868AC 100%);
+    color:#EDEFF1;
+    padding:20px 28px;
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:20px;
+    position:relative;
+  }
+  header.top .header-text{ flex:1; min-width:200px; }
+  header.top .eyebrow{
+    color:#8FB0C9;
+    font-size:12px;
+    margin:0 0 6px;
+    letter-spacing:.02em;
+  }
+  header.top h1{
+    margin:0;
+    font-size:24px;
+    color:#FFFFFF;
+  }
+  header.top p.tagline{
+    margin:6px 0 0;
+    color:#AFC0CE;
+    font-size:13px;
+  }
+  header.top .hero-stat{
+    text-align:right;
+  }
+  header.top .hero-stat .num{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:40px;
+    font-weight:700;
+    color:#FFFFFF;
+    line-height:1;
+  }
+  header.top .hero-stat .lbl{
+    font-size:11px;
+    color:#8FB0C9;
+    margin-top:4px;
+  }
+  .header-logo-slot{
+    width:150px;
+    height:150px;
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .header-logo-slot img{ max-width:150px; max-height:150px; object-fit:contain; }
+  .header-edit-btn{
+    position:absolute;
+    top:10px;
+    right:10px;
+    width:26px;
+    height:26px;
+    border:1px solid rgba(255,255,255,.3);
+    background:rgba(255,255,255,.08);
+    color:#EDEFF1;
+    font-size:12px;
+    cursor:pointer;
+    padding:0;
+    border-radius:0;
+  }
+  .header-edit-btn:hover{ background:rgba(255,255,255,.18); border-color:rgba(255,255,255,.3); }
+
+  .toolbar{
+    background:var(--surface);
+    border-bottom:1px solid var(--line);
+    padding:14px 28px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+  }
+  .toolbar .status{
+    margin-left:auto;
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+  button, .file-btn{
+    font-family:'Manrope', sans-serif;
+    font-weight:600;
+    font-size:13px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    padding:9px 14px;
+    cursor:pointer;
+    transition:background .12s ease, border-color .12s ease;
+  }
+  button:hover, .file-btn:hover{
+    border-color:var(--accent);
+    background:var(--accent-soft);
+  }
+  button.primary{
+    background:var(--accent);
+    color:#fff;
+    border-color:var(--accent);
+  }
+  button.primary:hover{ background:#1c4870; }
+  button.ghost{ color:var(--ink-soft); }
+  input[type="file"]{ display:none; }
+
+  nav.tabs{
+    display:flex;
+    gap:0;
+    background:var(--surface);
+    border-bottom:1px solid var(--line);
+    padding:0 28px;
+  }
+  nav.tabs button{
+    border:none;
+    border-bottom:2px solid transparent;
+    background:transparent;
+    padding:14px 4px;
+    margin-right:28px;
+    font-size:13px;
+    color:var(--ink-soft);
+    border-radius:0;
+  }
+  nav.tabs button:hover{ background:transparent; border-color:var(--line); }
+  nav.tabs button.active{
+    color:var(--ink);
+    border-bottom-color:var(--accent);
+    font-weight:600;
+  }
+
+  main{ padding:24px 28px 60px; max-width:1280px; margin:0 auto; }
+  .tab-panel{ display:none; }
+  .tab-panel.active{ display:block; }
+
+  .empty-state{
+    border:1px dashed var(--line);
+    padding:56px 24px;
+    text-align:center;
+    color:var(--ink-soft);
+    background:var(--surface);
+  }
+  .empty-state .headline{ color:var(--ink); font-size:16px; margin-bottom:6px; }
+
+  .section-title{
+    font-size:12px;
+    text-transform:none;
+    color:var(--ink-soft);
+    margin:0 0 12px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .section-title::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background:var(--line);
+  }
+
+  /* KPI cards */
+  .kpi-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:14px;
+    margin-bottom:28px;
+  }
+  .kpi-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-left:4px solid var(--accent);
+    box-shadow:var(--shadow);
+    padding:16px 18px;
+  }
+  .kpi-card.ok{ border-left-color:var(--ok); }
+  .kpi-card.danger{ border-left-color:var(--danger); }
+  .kpi-card.neutral{ border-left-color:var(--neutral); }
+  .kpi-card .label{ font-size:11px; color:var(--ink-soft); margin-bottom:8px; }
+  .kpi-card .value{ font-family:'Space Grotesk', sans-serif; font-size:30px; font-weight:700; }
+  .kpi-card .sub{ font-size:11px; margin-top:6px; color:var(--ink-soft); }
+  .kpi-card .sub.ok{ color:var(--ok); }
+  .kpi-card .sub.danger{ color:var(--danger); }
+
+  .dedup-warning{
+    background:var(--warn-soft);
+    border:1px solid var(--warn);
+    border-left:4px solid var(--warn);
+    padding:12px 16px;
+    font-size:12.5px;
+    color:var(--ink);
+    margin-bottom:28px;
+    line-height:1.7;
+  }
+
+  /* Charts row */
+  .charts-grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:14px;
+    margin-bottom:28px;
+  }
+  .chart-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    box-shadow:var(--shadow);
+    padding:18px;
+  }
+  .chart-card h3{ font-size:14px; margin:0 0 14px; }
+  .donut-row{
+    display:flex;
+    align-items:center;
+    gap:20px;
+  }
+  .donut-wrap{
+    position:relative;
+    width:130px;
+    height:130px;
+    flex:0 0 auto;
+  }
+  .donut-wrap svg{ width:100%; height:100%; }
+  .donut-center{
+    position:absolute;
+    top:0; left:0; right:0; bottom:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+  .donut-center .num{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:22px;
+    font-weight:700;
+  }
+  .donut-center .lbl{ font-size:10px; color:var(--ink-soft); }
+  .donut-legend{ flex:1; display:flex; flex-direction:column; gap:10px; }
+  .donut-legend .row{ display:flex; align-items:center; gap:8px; font-size:13px; }
+  .donut-legend .swatch{ width:10px; height:10px; flex:0 0 auto; }
+  .donut-legend .row .amt{ margin-left:auto; font-weight:600; }
+  .donut-legend .row .pct{ color:var(--ink-soft); font-size:11px; width:42px; text-align:right; }
+
+  /* Ranking bars */
+  .ranking-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+    margin-bottom:28px;
+  }
+  .rank-list{ display:flex; flex-direction:column; gap:11px; max-height:480px; overflow-y:auto; padding-right:4px; }
+  .rank-row{ display:grid; grid-template-columns:18px minmax(180px,320px) 1fr 34px; align-items:center; gap:10px; }
+  .rank-idx{ font-size:11px; color:var(--ink-soft); text-align:right; }
+  .rank-name{
+    font-size:12px;
+    color:var(--ink);
+    white-space:normal;
+    line-height:1.3;
+    word-break:break-word;
+  }
+  .rank-track{ background:var(--neutral-soft); height:16px; position:relative; overflow:hidden; }
+  .rank-fill{ height:100%; }
+  .rank-value{ font-size:12px; font-weight:600; text-align:right; }
+  .rank-more{ font-size:11px; color:var(--ink-soft); margin-top:4px; }
+
+  /* Tables */
+  section.block{
+    background:var(--surface);
+    border:1px solid var(--line);
+    box-shadow:var(--shadow);
+    margin-bottom:24px;
+  }
+  section.block .block-head{
+    padding:16px 18px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  section.block .block-head h2{ font-size:15px; margin:0; }
+  section.block .block-head .count{ font-size:12px; color:var(--ink-soft); }
+
+  table{ width:100%; border-collapse:collapse; }
+  thead th{
+    text-align:left;
+    font-weight:500;
+    font-size:11px;
+    color:var(--ink-soft);
+    padding:10px 18px;
+    border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:10px 18px;
+    border-bottom:1px solid var(--line);
+    font-size:13px;
+    vertical-align:middle;
+  }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:hover{ background:#FAFBFA; }
+  td.num, th.num{ text-align:right; }
+  td.name{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:13px; }
+
+  .bar-cell{ width:160px; }
+  .stackbar{ display:flex; height:8px; width:100%; overflow:hidden; background:var(--neutral-soft); }
+  .stackbar span{ display:block; height:100%; }
+  .seg-ok{ background:var(--ok); }
+  .seg-warn{ background:var(--warn); }
+  .seg-neutral{ background:var(--neutral); }
+
+  .pill{ display:inline-block; font-size:11px; padding:2px 8px; border:1px solid var(--line); }
+  .pill.ok{ color:var(--ok); border-color:var(--ok); background:var(--ok-soft); }
+  .pill.warn{ color:var(--danger); border-color:var(--danger); background:var(--danger-soft); }
+
+  .funcao-row{ cursor:pointer; }
+  .funcao-row:hover{ background:var(--accent-soft); }
+  .funcao-arrow{ display:inline-block; width:12px; color:var(--ink-soft); font-size:10px; }
+  .funcao-names{
+    background:#FAFBFA;
+    font-size:12.5px;
+    color:var(--ink-soft);
+    padding:10px 18px 10px 34px !important;
+  }
+  .funcao-name-line{ padding:3px 0; }
+
+  .legend{ display:flex; gap:16px; padding:0 18px 16px; font-size:11px; color:var(--ink-soft); flex-wrap:wrap; }
+  .legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .legend i{ width:8px; height:8px; display:inline-block; }
+
+  footer.foot{ text-align:center; font-size:11px; color:var(--ink-soft); padding:20px; }
+
+  /* Modal de classificação */
+  .modal-overlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(23,28,33,.5);
+    z-index:100;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .modal-overlay.active{ display:flex; }
+  .modal-panel{
+    background:var(--surface);
+    width:100%;
+    max-width:720px;
+    max-height:85vh;
+    display:flex;
+    flex-direction:column;
+    box-shadow:var(--shadow);
+  }
+  .modal-head{
+    padding:16px 20px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .modal-head h3{ margin:0; font-size:16px; }
+  .modal-body{ padding:16px 20px; overflow-y:auto; }
+  .modal-toolbar{ margin-bottom:14px; }
+  .category-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .category-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    padding:4px 10px;
+    border:1px solid var(--accent);
+    color:var(--accent);
+    background:var(--accent-soft);
+  }
+  .category-chip button{
+    border:none;
+    background:none;
+    padding:0;
+    color:var(--accent);
+    font-size:13px;
+    line-height:1;
+    cursor:pointer;
+  }
+  select.classify-select{
+    font-family:'Manrope', sans-serif;
+    font-size:13px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    padding:6px 8px;
+    max-width:220px;
+  }
+
+  @media (max-width: 900px){
+    .kpi-grid{ grid-template-columns:repeat(2,1fr); }
+    .charts-grid, .ranking-grid{ grid-template-columns:1fr; }
+  }
+  @media (max-width: 600px){
+    header.top, .toolbar, nav.tabs, main{ padding-left:16px; padding-right:16px; }
+    .kpi-grid{ grid-template-columns:1fr; }
+    thead th, tbody td{ padding:8px 10px; }
+    .bar-cell{ width:90px; }
+    .rank-row{ grid-template-columns:16px minmax(110px,150px) 1fr 30px; gap:6px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div id="headerLogoSlot" class="header-logo-slot"></div>
+  <div class="header-text">
+    <p class="eyebrow" id="headerEyebrow">CONSÓRCIO SANTA DULCE · TECON SALVADOR — FASE 3</p>
+    <h1 id="headerTitle">Controle de Efetivo</h1>
+    <p class="tagline" id="headerTagline">Consolidação de dados exportados do Bexup</p>
+  </div>
+  <div class="hero-stat">
+    <div class="num" id="heroTotal">—</div>
+    <div class="lbl">COLABORADORES CONSOLIDADOS</div>
+  </div>
+  <button id="editHeaderBtn" class="header-edit-btn" title="Editar logo e título">✎</button>
+</header>
+
+<div class="modal-overlay" id="headerModal">
+  <div class="modal-panel" style="max-width:480px;">
+    <div class="modal-head">
+      <h3>Editar Cabeçalho</h3>
+      <button class="modal-close" id="closeHeaderModalBtn">Fechar</button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:16px;">
+        <label style="font-size:12px;color:var(--ink-soft);display:block;margin-bottom:6px;">Logo da empresa</label>
+        <div id="headerLogoPreview" style="width:150px;height:150px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;margin-bottom:8px;background:#fff;">
+          <span style="font-size:11px;color:var(--ink-soft);">sem logo</span>
+        </div>
+        <label class="file-btn" for="headerLogoInput">Escolher imagem</label>
+        <input id="headerLogoInput" type="file" accept="image/*">
+        <button id="removeHeaderLogoBtn" class="ghost">Remover logo</button>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="font-size:12px;color:var(--ink-soft);display:block;margin-bottom:6px;">Título do documento</label>
+        <input id="headerTitleInput" type="text" style="width:100%;font-family:'Manrope',sans-serif;font-size:14px;border:1px solid var(--line);padding:8px 10px;">
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="font-size:12px;color:var(--ink-soft);display:block;margin-bottom:6px;">Linha de identificação (acima do título)</label>
+        <input id="headerEyebrowInput" type="text" style="width:100%;font-family:'Manrope',sans-serif;font-size:13px;border:1px solid var(--line);padding:8px 10px;">
+      </div>
+      <button id="saveHeaderBtn" class="primary">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <label class="file-btn" for="xlsxInput">+ Importar planilha(s) Bexup</label>
+  <input id="xlsxInput" type="file" accept=".xlsx" multiple>
+  <button id="exportJsonBtn" class="primary">Exportar JSON</button>
+  <label class="file-btn" for="jsonInput">Importar JSON</label>
+  <input id="jsonInput" type="file" accept=".json">
+  <button id="clearBtn" class="ghost">Limpar dados</button>
+  <button id="generateImageBtn" class="ghost">Gerar Imagem</button>
+  <span style="width:1px;height:20px;background:var(--line);"></span>
+  <button id="loadCloudBtn" class="ghost">Carregar Base Existente</button>
+  <button id="saveCloudBtn" class="primary">Salvar na Nuvem</button>
+  <button id="saveCopyCloudBtn" class="ghost">Salvar Cópia</button>
+  <div class="status" id="statusLine">Nenhum dado carregado</div>
+</div>
+
+<div class="modal-overlay" id="cloudLoadModal">
+  <div class="modal-panel">
+    <div class="modal-head">
+      <h3>Carregar Base Existente</h3>
+      <button class="modal-close" id="closeCloudLoadBtn">Fechar</button>
+    </div>
+    <div class="modal-body" id="cloudLoadBody">
+      <p style="font-size:12px;color:var(--ink-soft);">Carregando lista...</p>
+    </div>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button class="tab-btn active" data-tab="progresso">Relatório de Progresso</button>
+  <button class="tab-btn" data-tab="rdo">RDO</button>
+</nav>
+
+<main>
+
+  <div class="tab-panel active" id="tab-progresso">
+    <div id="progressoEmpty" class="empty-state">
+      <div class="headline">Nenhuma planilha carregada</div>
+      <p>Importe uma ou mais planilhas do Bexup (mesma estrutura, acessos diferentes) para gerar o painel consolidado.</p>
+    </div>
+
+    <div id="progressoContent" style="display:none;">
+
+      <p class="section-title">VISÃO GERAL</p>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div id="dedupWarning" class="dedup-warning" style="display:none;"></div>
+
+      <p class="section-title">DISTRIBUIÇÃO</p>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Situação do Colaborador</h3>
+          <div class="donut-row">
+            <div class="donut-wrap">
+              <svg id="donutSituacao" viewBox="0 0 100 100"></svg>
+              <div class="donut-center">
+                <div class="num" id="donutSituacaoTotal">0</div>
+                <div class="lbl">total</div>
+              </div>
+            </div>
+            <div class="donut-legend" id="legendSituacao"></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Conformidade — Mobilização</h3>
+          <div class="donut-row">
+            <div class="donut-wrap">
+              <svg id="donutConformidade" viewBox="0 0 100 100"></svg>
+              <div class="donut-center">
+                <div class="num" id="donutConformidadeTotal">0</div>
+                <div class="lbl">total</div>
+              </div>
+            </div>
+            <div class="donut-legend" id="legendConformidade"></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Tipo de Contrato</h3>
+          <div class="donut-row">
+            <div class="donut-wrap">
+              <svg id="donutContrato" viewBox="0 0 100 100"></svg>
+              <div class="donut-center">
+                <div class="num" id="donutContratoTotal">0</div>
+                <div class="lbl">total</div>
+              </div>
+            </div>
+            <div class="donut-legend" id="legendContrato"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="section-title">RANKING</p>
+      <div class="chart-card" style="margin-bottom:28px;">
+        <h3>Colaboradores por Empresa</h3>
+        <div class="rank-list" id="rankEmpresa"></div>
+        <div class="rank-more" id="rankEmpresaMore"></div>
+      </div>
+
+      <p class="section-title">DETALHAMENTO</p>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>Por Empresa</h2>
+          <span class="count" id="empresaCount">0 empresas</span>
+        </div>
+        <div class="legend">
+          <span><i class="seg-ok"></i>Regular</span>
+          <span><i class="seg-warn"></i>Irregular</span>
+          <span><i class="seg-neutral"></i>Sem revisão</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Empresa</th>
+              <th class="num">Colaboradores</th>
+              <th class="num">Regular</th>
+              <th class="num">Irregular</th>
+              <th class="num">Sem revisão</th>
+              <th>Distribuição</th>
+            </tr>
+          </thead>
+          <tbody id="empresaTableBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tab-rdo">
+    <div id="rdoEmpty" class="empty-state">
+      <div class="headline">Nenhuma planilha carregada</div>
+      <p>Importe as planilhas do Bexup na aba Relatório de Progresso para gerar os cortes por cargo e por classificação de empresa.</p>
+    </div>
+
+    <div id="rdoContent" style="display:none;">
+
+      <div class="toolbar" style="border:1px solid var(--line); background:var(--surface); margin-bottom:24px; padding:12px 16px;">
+        <button id="openClassifyBtn" class="primary">Classificar Empresas</button>
+        <button id="exportExcelBtn" class="ghost">Exportar Excel</button>
+        <div class="status" id="classifyStatus"></div>
+      </div>
+
+      <p class="section-title">POR CLASSIFICAÇÃO DE EMPRESA</p>
+      <section class="block">
+        <div class="block-head">
+          <h2>Classificações</h2>
+          <span class="count" id="classificacaoCount">0 classificações</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Classificação</th>
+              <th class="num">Empresas</th>
+              <th class="num">Colaboradores</th>
+              <th class="num">Ativos</th>
+              <th class="num">Demitidos</th>
+            </tr>
+          </thead>
+          <tbody id="classificacaoTableBody"></tbody>
+        </table>
+      </section>
+
+      <p class="section-title">COLABORADORES POR CLASSIFICAÇÃO</p>
+      <div id="colaboradoresPorClassificacao"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="modal-overlay" id="classifyModal">
+  <div class="modal-panel">
+    <div class="modal-head">
+      <h3>Classificar Empresas</h3>
+      <button class="modal-close" id="closeClassifyBtn">Fechar</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-toolbar">
+        <button id="addCategoryBtn" class="primary">+ Adicionar classificação</button>
+      </div>
+      <div class="category-chips" id="categoryChips"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Empresa</th>
+            <th class="num">Colaboradores</th>
+            <th>Classificação</th>
+          </tr>
+        </thead>
+        <tbody id="classifyTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer class="foot">Dados processados localmente no navegador — nenhuma informação é enviada a servidores externos.</footer>
+
+<script>
+(function(){
+  const COL_EMPRESA = 'Razão Social Fornecedor';
+  const COL_CARGO = 'Função';
+  const COL_SITUACAO = 'Situação do colaborador (mais recente)';
+  const COL_CONFORMIDADE = 'Conformidade de Documentos do Colaborador - Mobilização';
+  const COL_PROJETO = 'Nome do Projeto';
+  const COL_COLABORADOR = 'Colaborador';
+
+  function classifyContrato(v){
+    const s = normalize(v).toUpperCase();
+    if(s.indexOf('SPOT') !== -1) return 'Spot';
+    if(s.indexOf('FIXO') !== -1) return 'Fixo';
+    return 'Outro';
+  }
+
+  // Remove duplicidade Spot/Fixo: quando o mesmo colaborador aparece cadastrado
+  // como Spot E como Fixo, mantém apenas o(s) registro(s) Fixo e descarta o Spot,
+  // sinalizando quem foi desconsiderado e o motivo.
+  function getDeduplicatedData(sourceRecords){
+    const normKey = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+    const groups = new Map(); // nome normalizado -> array de registros
+    sourceRecords.forEach(r => {
+      const nome = normalize(r[COL_COLABORADOR]) || '(sem nome)';
+      const key = normKey(nome);
+      if(!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r);
+    });
+
+    const effective = [];
+    const excluded = []; // {nome, motivo}
+
+    groups.forEach(rows => {
+      if(rows.length === 1){
+        effective.push(rows[0]);
+        return;
+      }
+      const withTipo = rows.map(r => ({r, tipo: classifyContrato(r[COL_PROJETO])}));
+      const temFixo = withTipo.some(x => x.tipo === 'Fixo');
+      const temSpot = withTipo.some(x => x.tipo === 'Spot');
+      if(temFixo && temSpot){
+        withTipo.forEach(x => {
+          if(x.tipo === 'Spot'){
+            excluded.push({
+              nome: normalize(x.r[COL_COLABORADOR]) || '(sem nome)',
+              motivo: 'Duplicado como Spot — já consta cadastrado como Fixo'
+            });
+          } else {
+            effective.push(x.r);
+          }
+        });
+      } else {
+        // não é o caso de duplicidade Spot/Fixo — mantém tudo como está
+        rows.forEach(r => effective.push(r));
+      }
+    });
+
+    return { effective, excluded };
+  }
+
+  const COLORS = {
+    ok:'#1E9E5A', warn:'#E8871E', neutral:'#9AA1AC',
+    accent:'#1868AC', accent2:'#2FA39B', danger:'#D6484A'
+  };
+
+  let records = [];
+  let companyClassification = {}; // { "NOME EMPRESA": "Categoria" }
+  let classificationCategories = []; // ["Categoria A", "Categoria B", ...]
+  let headerSettings = {
+    logo: null, // dataURL da imagem ou null
+    title: 'Controle de Efetivo',
+    eyebrow: 'CONSÓRCIO SANTA DULCE · TECON SALVADOR — FASE 3'
+  };
+  let currentCloudDocId = null;   // id do documento carregado/salvo por último na nuvem
+  let currentCloudDocName = null; // nome exibido dessa base
+  let effectiveRecords = []; // registros após deduplicação Spot/Fixo (usados em todos os cálculos)
+  let excludedDuplicates = []; // [{nome, motivo}] — quem foi desconsiderado e por quê
+
+  const el = (id) => document.getElementById(id);
+  const setStatus = (msg) => { el('statusLine').textContent = msg; };
+  const normalize = (v) => (v === undefined || v === null) ? '' : String(v).trim();
+  const escapeHtml = (str) => String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  // ---------- Import XLSX ----------
+  el('xlsxInput').addEventListener('change', function(e){
+    const files = Array.from(e.target.files || []);
+    if(!files.length) return;
+    let pending = files.length;
+    let added = 0;
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = function(evt){
+        try{
+          const data = new Uint8Array(evt.target.result);
+          const wb = XLSX.read(data, {type:'array', cellDates:true});
+          const sheetName = wb.SheetNames.includes('Relatório Colaborador') ? 'Relatório Colaborador' : wb.SheetNames[0];
+          const ws = wb.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+          records = records.concat(rows);
+          added += rows.length;
+        }catch(err){
+          console.error('Erro ao ler', file.name, err);
+          alert('Não foi possível ler o arquivo ' + file.name + '. Verifique se é uma exportação válida do Bexup.');
+        }finally{
+          pending--;
+          if(pending === 0){
+            render();
+            setStatus(records.length + ' registro(s) carregado(s) — último import: +' + added);
+            e.target.value = '';
+          }
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  });
+
+  // ---------- Export JSON ----------
+  el('exportJsonBtn').addEventListener('click', function(){
+    if(!records.length){ alert('Não há dados carregados para exportar.'); return; }
+    const payload = {
+      version: 3,
+      records: records,
+      companyClassification: companyClassification,
+      classificationCategories: classificationCategories,
+      headerSettings: headerSettings
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ts = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = 'efetivo_csd_ctc_' + ts + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  // ---------- Import JSON (substitui a base) ----------
+  el('jsonInput').addEventListener('change', function(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt){
+      try{
+        const parsed = JSON.parse(evt.target.result);
+        if(Array.isArray(parsed)){
+          // formato antigo: só um array de registros
+          records = parsed;
+          companyClassification = {};
+          classificationCategories = [];
+        } else if(parsed && Array.isArray(parsed.records)){
+          records = parsed.records;
+          companyClassification = parsed.companyClassification || {};
+          classificationCategories = parsed.classificationCategories || [];
+          if(parsed.headerSettings){
+            headerSettings = Object.assign({logo:null, title:'Controle de Efetivo', eyebrow:''}, parsed.headerSettings);
+            applyHeaderSettings();
+          }
+        } else {
+          throw new Error('Formato inesperado');
+        }
+        render();
+        setStatus(records.length + ' registro(s) carregado(s) a partir de JSON');
+      }catch(err){
+        alert('Arquivo JSON inválido ou em formato inesperado.');
+      }finally{
+        e.target.value = '';
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  // ---------- Nuvem (Firebase / Firestore) ----------
+  function buildCloudPayload(name){
+    return {
+      name: name,
+      records: records,
+      companyClassification: companyClassification,
+      classificationCategories: classificationCategories,
+      headerSettings: headerSettings,
+      savedAt: new Date().toISOString()
+    };
+  }
+
+  async function getCloud(){
+    if(!window.firebaseReadyPromise){
+      throw new Error('Firebase não inicializado.');
+    }
+    return window.firebaseReadyPromise;
+  }
+
+  el('saveCloudBtn').addEventListener('click', async function(){
+    if(!records.length){ alert('Importe uma planilha antes de salvar.'); return; }
+    const btn = el('saveCloudBtn');
+    const original = btn.textContent;
+    try{
+      const cloud = await getCloud();
+      let name = currentCloudDocName;
+      if(!currentCloudDocId){
+        name = window.prompt('Nome para esta base de dados na nuvem:', headerSettings.title || 'Controle de Efetivo');
+        if(!name) return;
+      }
+      btn.textContent = 'Salvando...';
+      btn.disabled = true;
+      const payload = buildCloudPayload(name || currentCloudDocName);
+      if(currentCloudDocId){
+        await cloud.setDoc(cloud.doc(cloud.db, cloud.COLLECTION_NAME, currentCloudDocId), payload);
+      } else {
+        const ref = await cloud.addDoc(cloud.collection(cloud.db, cloud.COLLECTION_NAME), payload);
+        currentCloudDocId = ref.id;
+      }
+      currentCloudDocName = payload.name;
+      setStatus('Salvo na nuvem: ' + currentCloudDocName);
+    }catch(err){
+      console.error(err);
+      alert('Não foi possível salvar na nuvem. Verifique sua conexão.');
+    }finally{
+      btn.textContent = original;
+      btn.disabled = false;
+    }
+  });
+
+  el('saveCopyCloudBtn').addEventListener('click', async function(){
+    if(!records.length){ alert('Importe uma planilha antes de salvar.'); return; }
+    const suggestion = currentCloudDocName ? currentCloudDocName + ' - cópia' : (headerSettings.title || 'Controle de Efetivo');
+    const name = window.prompt('Nome da nova cópia:', suggestion);
+    if(!name) return;
+    const btn = el('saveCopyCloudBtn');
+    const original = btn.textContent;
+    try{
+      btn.textContent = 'Salvando...';
+      btn.disabled = true;
+      const cloud = await getCloud();
+      const payload = buildCloudPayload(name);
+      const ref = await cloud.addDoc(cloud.collection(cloud.db, cloud.COLLECTION_NAME), payload);
+      currentCloudDocId = ref.id;
+      currentCloudDocName = name;
+      setStatus('Cópia salva na nuvem: ' + name);
+    }catch(err){
+      console.error(err);
+      alert('Não foi possível salvar a cópia na nuvem.');
+    }finally{
+      btn.textContent = original;
+      btn.disabled = false;
+    }
+  });
+
+  el('loadCloudBtn').addEventListener('click', async function(){
+    el('cloudLoadModal').classList.add('active');
+    el('cloudLoadBody').innerHTML = '<p style="font-size:12px;color:var(--ink-soft);">Carregando lista...</p>';
+    try{
+      const cloud = await getCloud();
+      const q = cloud.query(cloud.collection(cloud.db, cloud.COLLECTION_NAME), cloud.orderBy('savedAt', 'desc'));
+      const snap = await cloud.getDocs(q);
+      if(snap.empty){
+        el('cloudLoadBody').innerHTML = '<p style="font-size:12px;color:var(--ink-soft);">Nenhuma base salva ainda nesta coleção.</p>';
+        return;
+      }
+      const items = [];
+      snap.forEach(docSnap => items.push({id: docSnap.id, data: docSnap.data()}));
+      el('cloudLoadBody').innerHTML = items.map(item => {
+        const d = item.data;
+        const savedDate = d.savedAt ? new Date(d.savedAt).toLocaleString('pt-BR') : '';
+        const qtd = Array.isArray(d.records) ? d.records.length : 0;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:12px;">
+            <div>
+              <div style="font-weight:600;font-size:13px;">${escapeHtml(d.name || item.id)}</div>
+              <div style="font-size:11px;color:var(--ink-soft);">${escapeHtml(savedDate)} · ${qtd} registro(s)</div>
+            </div>
+            <button class="primary cloud-load-item" data-id="${item.id}">Carregar</button>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.cloud-load-item').forEach(btn => {
+        btn.addEventListener('click', async function(){
+          const id = btn.dataset.id;
+          const original = btn.textContent;
+          btn.textContent = 'Carregando...';
+          btn.disabled = true;
+          try{
+            const docSnap = await cloud.getDoc(cloud.doc(cloud.db, cloud.COLLECTION_NAME, id));
+            if(!docSnap.exists()){ alert('Documento não encontrado.'); return; }
+            const d = docSnap.data();
+            records = d.records || [];
+            companyClassification = d.companyClassification || {};
+            classificationCategories = d.classificationCategories || [];
+            if(d.headerSettings){
+              headerSettings = Object.assign({logo:null, title:'Controle de Efetivo', eyebrow:''}, d.headerSettings);
+              applyHeaderSettings();
+            }
+            currentCloudDocId = id;
+            currentCloudDocName = d.name || id;
+            render();
+            setStatus(records.length + ' registro(s) carregado(s) da nuvem: ' + currentCloudDocName);
+            el('cloudLoadModal').classList.remove('active');
+          }catch(err){
+            console.error(err);
+            alert('Não foi possível carregar essa base.');
+          }finally{
+            btn.textContent = original;
+            btn.disabled = false;
+          }
+        });
+      });
+    }catch(err){
+      console.error(err);
+      el('cloudLoadBody').innerHTML = '<p style="font-size:12px;color:var(--danger);">Erro ao conectar com o Firebase.</p>';
+    }
+  });
+  el('closeCloudLoadBtn').addEventListener('click', function(){
+    el('cloudLoadModal').classList.remove('active');
+  });
+  el('cloudLoadModal').addEventListener('click', function(e){
+    if(e.target === el('cloudLoadModal')) el('cloudLoadModal').classList.remove('active');
+  });
+
+  // ---------- Cabeçalho (logo + título) ----------
+  function applyHeaderSettings(){
+    el('headerTitle').textContent = headerSettings.title || 'Controle de Efetivo';
+    el('headerEyebrow').textContent = headerSettings.eyebrow || '';
+    el('headerEyebrow').style.display = headerSettings.eyebrow ? '' : 'none';
+    const slot = el('headerLogoSlot');
+    slot.innerHTML = headerSettings.logo ? `<img src="${headerSettings.logo}" alt="Logo">` : '';
+  }
+
+  let pendingLogoDataUrl = undefined; // undefined = não alterado nesta sessão do modal
+
+  el('editHeaderBtn').addEventListener('click', function(){
+    pendingLogoDataUrl = undefined;
+    el('headerTitleInput').value = headerSettings.title || '';
+    el('headerEyebrowInput').value = headerSettings.eyebrow || '';
+    const preview = el('headerLogoPreview');
+    preview.innerHTML = headerSettings.logo
+      ? `<img src="${headerSettings.logo}" style="max-width:146px;max-height:146px;object-fit:contain;">`
+      : '<span style="font-size:11px;color:var(--ink-soft);">sem logo</span>';
+    el('headerModal').classList.add('active');
+  });
+  el('closeHeaderModalBtn').addEventListener('click', function(){
+    el('headerModal').classList.remove('active');
+  });
+  el('headerModal').addEventListener('click', function(e){
+    if(e.target === el('headerModal')) el('headerModal').classList.remove('active');
+  });
+  el('headerLogoInput').addEventListener('change', function(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt){
+      pendingLogoDataUrl = evt.target.result;
+      el('headerLogoPreview').innerHTML = `<img src="${pendingLogoDataUrl}" style="max-width:146px;max-height:146px;object-fit:contain;">`;
+    };
+    reader.readAsDataURL(file);
+  });
+  el('removeHeaderLogoBtn').addEventListener('click', function(){
+    pendingLogoDataUrl = null;
+    el('headerLogoPreview').innerHTML = '<span style="font-size:11px;color:var(--ink-soft);">sem logo</span>';
+  });
+  el('saveHeaderBtn').addEventListener('click', function(){
+    headerSettings.title = el('headerTitleInput').value.trim() || 'Controle de Efetivo';
+    headerSettings.eyebrow = el('headerEyebrowInput').value.trim();
+    if(pendingLogoDataUrl !== undefined) headerSettings.logo = pendingLogoDataUrl;
+    applyHeaderSettings();
+    el('headerModal').classList.remove('active');
+  });
+
+  // ---------- Limpar ----------
+  el('clearBtn').addEventListener('click', function(){
+    if(!records.length) return;
+    if(confirm('Limpar todos os dados carregados?')){
+      records = [];
+      companyClassification = {};
+      classificationCategories = [];
+      render();
+      setStatus('Nenhum dado carregado');
+    }
+  });
+
+  // ---------- Gerar Imagem (fundo transparente) ----------
+  el('generateImageBtn').addEventListener('click', function(){
+    if(!records.length){
+      alert('Importe uma planilha antes de gerar a imagem.');
+      return;
+    }
+    const activePanel = document.querySelector('.tab-panel.active');
+    const activeTabName = document.querySelector('.tab-btn.active').dataset.tab;
+    const btn = el('generateImageBtn');
+    const originalText = btn.textContent;
+    btn.textContent = 'Gerando...';
+    btn.disabled = true;
+
+    // torna o fundo branco dos cards transparente só durante a captura
+    const root = document.documentElement;
+    root.style.setProperty('--surface', 'transparent');
+    root.style.setProperty('--shadow', 'none');
+
+    html2canvas(activePanel, {
+      backgroundColor: null,
+      scale: 2,
+      useCORS: true
+    }).then(function(canvas){
+      root.style.removeProperty('--surface');
+      root.style.removeProperty('--shadow');
+      canvas.toBlob(function(blob){
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const ts = new Date().toISOString().slice(0,10);
+        a.href = url;
+        a.download = 'controle_efetivo_' + activeTabName + '_' + ts + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        btn.textContent = originalText;
+        btn.disabled = false;
+      }, 'image/png');
+    }).catch(function(err){
+      root.style.removeProperty('--surface');
+      root.style.removeProperty('--shadow');
+      console.error('Erro ao gerar imagem', err);
+      alert('Não foi possível gerar a imagem.');
+      btn.textContent = originalText;
+      btn.disabled = false;
+    });
+  });
+
+  // ---------- Exportar Excel (aba única, estilizada) ----------
+  el('exportExcelBtn').addEventListener('click', async function(){
+    if(!records.length){
+      alert('Importe uma planilha antes de exportar.');
+      return;
+    }
+    const btn = el('exportExcelBtn');
+    const original = btn.textContent;
+    btn.textContent = 'Gerando...';
+    btn.disabled = true;
+
+    try{
+      // ----- Deduplicação Spot/Fixo (mesma regra do dashboard) -----
+      const dedup = getDeduplicatedData(records);
+      const effRecords = dedup.effective;
+      const excluded = dedup.excluded;
+
+      // ----- Agregações -----
+      const buckets = new Map();
+      effRecords.forEach(r => {
+        const empresa = normalize(r[COL_EMPRESA]) || '(sem empresa)';
+        const categoria = companyClassification[empresa] || 'Sem classificação';
+        if(!buckets.has(categoria)) buckets.set(categoria, {empresas: new Set(), total: 0, ativos: 0, demitidos: 0});
+        const b = buckets.get(categoria);
+        b.empresas.add(empresa);
+        b.total++;
+        const sit = normalize(r[COL_SITUACAO]).toUpperCase();
+        if(sit === 'ATIVO') b.ativos++;
+        else if(sit === 'DEMITIDO') b.demitidos++;
+      });
+      const classificacaoRows = [];
+      buckets.forEach((b, categoria) => classificacaoRows.push({
+        categoria, empresas: b.empresas.size, total: b.total, ativos: b.ativos, demitidos: b.demitidos
+      }));
+      classificacaoRows.sort((a,b) => b.total - a.total);
+
+      const empresaGrouped = groupBy(effRecords, r => normalize(r[COL_EMPRESA]) || '(sem empresa)');
+      const empresaRows = [];
+      empresaGrouped.forEach((rows, empresa) => empresaRows.push({
+        empresa, categoria: companyClassification[empresa] || 'Sem classificação', total: rows.length
+      }));
+      empresaRows.sort((a,b) => b.total - a.total);
+
+      // ----- Estilos -----
+      const COR_ACCENT = 'FF1868AC';
+      const COR_ACCENT_SOFT = 'FFE8F1F8';
+      const COR_INK = 'FF171F26';
+      const COR_ZEBRA = 'FFF6F5F1';
+      const COR_OK = 'FF1E9E5A';
+      const COR_DANGER = 'FFD6484A';
+      const thinBorder = {
+        top:{style:'thin', color:{argb:'FFDADFE3'}},
+        bottom:{style:'thin', color:{argb:'FFDADFE3'}},
+        left:{style:'thin', color:{argb:'FFDADFE3'}},
+        right:{style:'thin', color:{argb:'FFDADFE3'}}
+      };
+      const fillSolid = (argb) => ({type:'pattern', pattern:'solid', fgColor:{argb}});
+
+      function styleBanner(row, span){
+        row.height = 26;
+        row.eachCell({includeEmpty:true}, cell => {
+          cell.fill = fillSolid(COR_ACCENT);
+          cell.font = {bold:true, color:{argb:'FFFFFFFF'}, size:13};
+          cell.alignment = {vertical:'middle', horizontal:'left'};
+        });
+        ws.mergeCells(row.number, 1, row.number, span);
+      }
+      function styleSectionTitle(row, span){
+        row.height = 20;
+        row.eachCell({includeEmpty:true}, cell => {
+          cell.fill = fillSolid(COR_ACCENT_SOFT);
+          cell.font = {bold:true, color:{argb:COR_INK}, size:11};
+          cell.alignment = {vertical:'middle', horizontal:'left'};
+        });
+        ws.mergeCells(row.number, 1, row.number, span);
+      }
+      function styleTableHeader(row, span){
+        for(let c=1; c<=span; c++){
+          const cell = row.getCell(c);
+          cell.fill = fillSolid(COR_ACCENT);
+          cell.font = {bold:true, color:{argb:'FFFFFFFF'}, size:10.5};
+          cell.alignment = {vertical:'middle', horizontal: c===1 ? 'left' : 'center'};
+          cell.border = thinBorder;
+        }
+      }
+      function styleDataRow(row, span, zebra){
+        for(let c=1; c<=span; c++){
+          const cell = row.getCell(c);
+          cell.border = thinBorder;
+          cell.alignment = {vertical:'middle', horizontal: c===1 ? 'left' : 'center'};
+          if(zebra) cell.fill = fillSolid(COR_ZEBRA);
+        }
+      }
+
+      // ----- Workbook -----
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = 'CTC Infra';
+      workbook.created = new Date();
+      const ws = workbook.addWorksheet('Controle de Efetivo', {
+        properties: { outlineLevelRow: 1 },
+        views: [{ showGridLines: false }]
+      });
+      ws.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
+      ws.columns = [
+        {width: 30}, {width: 30}, {width: 16}, {width: 12}, {width: 12}
+      ];
+
+      // Banner principal
+      const titulo = (headerSettings && headerSettings.title) ? headerSettings.title : 'Controle de Efetivo';
+      const bannerRow = ws.addRow([titulo + '  —  Consolidação de dados exportados do Bexup']);
+      styleBanner(bannerRow, 5);
+      const dataRow = ws.addRow(['Gerado em ' + new Date().toLocaleString('pt-BR')]);
+      dataRow.eachCell({includeEmpty:true}, cell => {
+        cell.font = {italic:true, size:9, color:{argb:'FF6B7280'}};
+      });
+      ws.mergeCells(dataRow.number, 1, dataRow.number, 5);
+      ws.addRow([]);
+
+      // ----- Seção 1: Por Classificação de Empresa -----
+      styleSectionTitle(ws.addRow(['POR CLASSIFICAÇÃO DE EMPRESA']), 5);
+      const header1 = ws.addRow(['Classificação', 'Empresas', 'Colaboradores', 'Ativos', 'Demitidos']);
+      styleTableHeader(header1, 5);
+      classificacaoRows.forEach((d, i) => {
+        const row = ws.addRow([d.categoria, d.empresas, d.total, d.ativos, d.demitidos]);
+        styleDataRow(row, 5, i % 2 === 1);
+        if(d.ativos > 0) row.getCell(4).font = {color:{argb:COR_OK}, bold:true};
+        if(d.demitidos > 0) row.getCell(5).font = {color:{argb:COR_DANGER}, bold:true};
+      });
+      ws.addRow([]);
+      ws.addRow([]);
+
+      // ----- Seção 2: Colaboradores por Empresa (ranking) -----
+      styleSectionTitle(ws.addRow(['COLABORADORES POR EMPRESA']), 5);
+      const header2 = ws.addRow(['Empresa', 'Classificação', 'Colaboradores']);
+      styleTableHeader(header2, 3);
+      empresaRows.forEach((d, i) => {
+        const row = ws.addRow([d.empresa, d.categoria, d.total]);
+        styleDataRow(row, 3, i % 2 === 1);
+      });
+      ws.addRow([]);
+      ws.addRow([]);
+
+      // ----- Seção 3: Função por Classificação (com nomes agrupáveis) -----
+      styleSectionTitle(ws.addRow(['FUNÇÃO POR CLASSIFICAÇÃO  (clique no "+" à esquerda para expandir os nomes)']), 5);
+      ws.addRow([]);
+
+      let categoriaIdx = 0;
+      buckets.forEach((_, categoria) => {
+        const registrosCategoria = effRecords.filter(r => {
+          const empresa = normalize(r[COL_EMPRESA]) || '(sem empresa)';
+          return (companyClassification[empresa] || 'Sem classificação') === categoria;
+        });
+        const porFuncao = groupByCaseInsensitive(registrosCategoria, r => normalize(r[COL_CARGO]) || '(sem função)');
+        const linhas = [];
+        porFuncao.forEach(v => linhas.push({funcao: v.label, total: v.items.length, items: v.items}));
+        linhas.sort((a,b) => b.total - a.total || a.funcao.localeCompare(b.funcao, 'pt-BR'));
+
+        const catRow = ws.addRow([categoria + '  (' + registrosCategoria.length + ' colaboradores)']);
+        catRow.height = 20;
+        catRow.eachCell({includeEmpty:true}, cell => {
+          cell.fill = fillSolid(categoriaIdx % 2 === 0 ? 'FFEFF6FB' : 'FFEFF7F1');
+          cell.font = {bold:true, color:{argb:COR_INK}, size:10.5};
+        });
+        ws.mergeCells(catRow.number, 1, catRow.number, 5);
+
+        const funcHeader = ws.addRow(['Função', 'Quantidade']);
+        styleTableHeader(funcHeader, 2);
+
+        linhas.forEach((l, i) => {
+          const row = ws.addRow([l.funcao, l.total]);
+          styleDataRow(row, 2, i % 2 === 1);
+          row.getCell(1).font = {bold:true};
+
+          const nomes = l.items
+            .map(r => normalize(r[COL_COLABORADOR]) || '(sem nome)')
+            .sort((a,b) => a.localeCompare(b, 'pt-BR'));
+          nomes.forEach(nome => {
+            const nameRow = ws.addRow(['   ' + nome]);
+            nameRow.outlineLevel = 1;
+            nameRow.hidden = true;
+            ws.mergeCells(nameRow.number, 1, nameRow.number, 2);
+            nameRow.eachCell({includeEmpty:true}, cell => {
+              cell.font = {italic:true, size:10, color:{argb:'FF6B7280'}};
+              cell.border = thinBorder;
+            });
+          });
+        });
+        ws.addRow([]);
+        categoriaIdx++;
+      });
+
+      // ----- Seção 4: Registros desconsiderados por duplicidade (Spot/Fixo) -----
+      if(excluded.length){
+        ws.addRow([]);
+        const excludedTitleRow = ws.addRow(['REGISTROS DESCONSIDERADOS (DUPLICIDADE SPOT/FIXO)']);
+        excludedTitleRow.height = 20;
+        excludedTitleRow.eachCell({includeEmpty:true}, cell => {
+          cell.fill = fillSolid('FFFBEBDD');
+          cell.font = {bold:true, color:{argb:COR_INK}, size:11};
+        });
+        ws.mergeCells(excludedTitleRow.number, 1, excludedTitleRow.number, 5);
+
+        const excludedHeader = ws.addRow(['Colaborador', 'Motivo']);
+        styleTableHeader(excludedHeader, 2);
+        excluded.forEach((x, i) => {
+          const row = ws.addRow([x.nome, x.motivo]);
+          styleDataRow(row, 2, i % 2 === 1);
+        });
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const ts = new Date().toISOString().slice(0,10);
+      a.href = url;
+      a.download = 'controle_efetivo_' + ts + '.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }catch(err){
+      console.error(err);
+      alert('Não foi possível gerar o Excel.');
+    }finally{
+      btn.textContent = original;
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- Modal de Classificação ----------
+  el('openClassifyBtn').addEventListener('click', function(){
+    renderClassifyModal();
+    el('classifyModal').classList.add('active');
+  });
+  el('closeClassifyBtn').addEventListener('click', function(){
+    el('classifyModal').classList.remove('active');
+    renderClassificacaoTable();
+    renderColaboradoresPorClassificacao();
+  });
+  el('classifyModal').addEventListener('click', function(e){
+    if(e.target === el('classifyModal')){
+      el('classifyModal').classList.remove('active');
+      renderClassificacaoTable();
+      renderColaboradoresPorClassificacao();
+    }
+  });
+  el('addCategoryBtn').addEventListener('click', function(){
+    const name = window.prompt('Nome da nova classificação:');
+    if(!name) return;
+    const trimmed = name.trim();
+    if(!trimmed) return;
+    if(classificationCategories.some(c => c.toLowerCase() === trimmed.toLowerCase())){
+      alert('Essa classificação já existe.');
+      return;
+    }
+    classificationCategories.push(trimmed);
+    renderClassifyModal();
+  });
+
+  function getDistinctEmpresas(){
+    const grouped = groupBy(effectiveRecords, r => normalize(r[COL_EMPRESA]) || '(sem empresa)');
+    const list = [];
+    grouped.forEach((rows, empresa) => list.push({empresa, total: rows.length}));
+    list.sort((a,b) => b.total - a.total);
+    return list;
+  }
+
+  function renderClassifyModal(){
+    el('categoryChips').innerHTML = classificationCategories.map(cat => `
+      <span class="category-chip">
+        ${escapeHtml(cat)}
+        <button data-cat="${escapeHtml(cat)}" class="removeCategoryBtn" title="Remover classificação">×</button>
+      </span>
+    `).join('') || '<span style="font-size:12px;color:var(--ink-soft)">Nenhuma classificação criada ainda.</span>';
+
+    document.querySelectorAll('.removeCategoryBtn').forEach(btn => {
+      btn.addEventListener('click', function(){
+        const cat = btn.dataset.cat;
+        if(!confirm('Remover a classificação "' + cat + '"? Empresas nela ficarão sem classificação.')) return;
+        classificationCategories = classificationCategories.filter(c => c !== cat);
+        Object.keys(companyClassification).forEach(emp => {
+          if(companyClassification[emp] === cat) delete companyClassification[emp];
+        });
+        renderClassifyModal();
+      });
+    });
+
+    const empresas = getDistinctEmpresas();
+    el('classifyTableBody').innerHTML = empresas.map(d => {
+      const current = companyClassification[d.empresa] || '';
+      const options = ['<option value="">— Sem classificação —</option>']
+        .concat(classificationCategories.map(cat => `<option value="${escapeHtml(cat)}" ${cat===current?'selected':''}>${escapeHtml(cat)}</option>`));
+      return `
+        <tr>
+          <td class="name">${escapeHtml(d.empresa)}</td>
+          <td class="num">${d.total}</td>
+          <td>
+            <select class="classify-select" data-empresa="${escapeHtml(d.empresa)}">
+              ${options.join('')}
+            </select>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    document.querySelectorAll('.classify-select').forEach(sel => {
+      sel.addEventListener('change', function(){
+        const empresa = sel.dataset.empresa;
+        if(sel.value){
+          companyClassification[empresa] = sel.value;
+        } else {
+          delete companyClassification[empresa];
+        }
+      });
+    });
+  }
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      el('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // ---------- Expandir/recolher nomes por função (delegado, sobrevive a re-render) ----------
+  el('colaboradoresPorClassificacao').addEventListener('click', function(e){
+    const row = e.target.closest('.funcao-row');
+    if(!row) return;
+    const detail = el(row.dataset.target);
+    if(!detail) return;
+    const isHidden = detail.style.display === 'none' || !detail.style.display;
+    detail.style.display = isHidden ? 'table-row' : 'none';
+    const arrow = row.querySelector('.funcao-arrow');
+    if(arrow) arrow.textContent = isHidden ? '▾' : '▸';
+  });
+
+  function groupBy(arr, keyFn){
+    const map = new Map();
+    arr.forEach(item => {
+      const k = keyFn(item);
+      if(!map.has(k)) map.set(k, []);
+      map.get(k).push(item);
+    });
+    return map;
+  }
+
+  // Agrupa ignorando maiúsculas/minúsculas (ex: "geológo" e "GEOLÓGO" viram o mesmo grupo).
+  // A "label" exibida é normalizada para leitura (Primeira Letra Maiúscula, preposições em minúsculo).
+  const LOWERCASE_WORDS = ['de','da','do','das','dos','e','a','o','em','para','com'];
+  function toDisplayCase(str){
+    return str.trim().split(/\s+/).map((word, idx) => {
+      const lower = word.toLowerCase();
+      if(idx > 0 && LOWERCASE_WORDS.includes(lower)) return lower;
+      // preserva siglas/algarismos romanos curtos e já em maiúsculo (ex: III, TI)
+      if(word.length <= 3 && word === word.toUpperCase() && /[A-ZÀ-Ú]/.test(word)) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    }).join(' ');
+  }
+  function groupByCaseInsensitive(arr, keyFn){
+    // agrupa ignorando maiúsculas/minúsculas e acentos (ex: "geológo", "GEOLÓGO", "geologo" -> mesmo grupo)
+    const normKey = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+    const scoreRaw = (s) => (/[À-ÿ]/.test(s) ? 2 : 0) + ((s !== s.toUpperCase() && s !== s.toLowerCase()) ? 1 : 0);
+    const raw = new Map(); // key -> {rawBest, items}
+    arr.forEach(item => {
+      const val = keyFn(item);
+      const key = normKey(val);
+      if(!raw.has(key)){
+        raw.set(key, {rawBest: val, items: []});
+      } else if(scoreRaw(val) > scoreRaw(raw.get(key).rawBest)){
+        raw.get(key).rawBest = val;
+      }
+      raw.get(key).items.push(item);
+    });
+    const map = new Map();
+    raw.forEach((v, k) => map.set(k, {label: toDisplayCase(v.rawBest), items: v.items}));
+    return map;
+  }
+
+  // ---------- Donut chart ----------
+  function buildDonut(segments, total){
+    const r = 40, cx = 50, cy = 50;
+    const circumference = 2 * Math.PI * r;
+    let offset = 0;
+    let circles = `<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:none;stroke:var(--neutral-soft);stroke-width:14"></circle>`;
+    segments.forEach(seg => {
+      const frac = total ? seg.value / total : 0;
+      if(frac <= 0) return;
+      const len = frac * circumference;
+      circles += `<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:none;stroke:${seg.color};stroke-width:14" stroke-dasharray="${len} ${circumference - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"></circle>`;
+      offset += len;
+    });
+    return circles;
+  }
+
+  function renderDonutBlock(svgId, totalId, legendId, segments, total){
+    el(svgId).innerHTML = buildDonut(segments, total);
+    el(totalId).textContent = total;
+    el(legendId).innerHTML = segments.map(s => {
+      const pct = total ? Math.round(s.value/total*100) : 0;
+      return `
+        <div class="row">
+          <span class="swatch" style="background:${s.color}"></span>
+          <span>${s.label}</span>
+          <span class="pct">${pct}%</span>
+          <span class="amt">${s.value}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ---------- Ranking bars ----------
+  function renderRanking(listId, moreId, data, color){
+    const max = Math.max(...data.map(d => d.value), 1);
+    el(listId).innerHTML = data.map((d, i) => {
+      const pct = (d.value / max * 100);
+      return `
+        <div class="rank-row">
+          <div class="rank-idx">${i+1}</div>
+          <div class="rank-name" title="${escapeHtml(d.label)}">${escapeHtml(d.label)}</div>
+          <div class="rank-track">
+            <div class="rank-fill" style="width:${pct}%;background:${color}"></div>
+          </div>
+          <div class="rank-value">${d.value}</div>
+        </div>
+      `;
+    }).join('');
+    el(moreId).textContent = '';
+  }
+
+  // ---------- Render ----------
+  function render(){
+    if(!records.length){
+      el('progressoEmpty').style.display = 'block';
+      el('progressoContent').style.display = 'none';
+      el('rdoEmpty').style.display = 'block';
+      el('rdoContent').style.display = 'none';
+      el('heroTotal').textContent = '—';
+      return;
+    }
+    el('progressoEmpty').style.display = 'none';
+    el('progressoContent').style.display = 'block';
+    el('rdoEmpty').style.display = 'none';
+    el('rdoContent').style.display = 'block';
+
+    const dedup = getDeduplicatedData(records);
+    effectiveRecords = dedup.effective;
+    excludedDuplicates = dedup.excluded;
+
+    renderDedupWarning();
+    renderKpis();
+    renderDonuts();
+    renderEmpresaRanking();
+    renderEmpresaTable();
+    renderClassificacaoTable();
+    renderColaboradoresPorClassificacao();
+  }
+
+  function renderDedupWarning(){
+    const box = el('dedupWarning');
+    if(!excludedDuplicates.length){
+      box.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    box.style.display = 'block';
+    box.innerHTML = `
+      <strong>${excludedDuplicates.length} colaborador${excludedDuplicates.length===1?'':'es'} não contabilizado${excludedDuplicates.length===1?'':'s'} nos números abaixo</strong>
+      <div style="margin-top:6px;">
+        ${excludedDuplicates.map(x => `<div>• ${escapeHtml(x.nome)} — <span style="color:var(--ink-soft)">${escapeHtml(x.motivo)}</span></div>`).join('')}
+      </div>
+    `;
+  }
+
+  function renderKpis(){
+    const total = effectiveRecords.length;
+    let ativos = 0, demitidos = 0, empresasSet = new Set();
+    let reg = 0, irr = 0, sr = 0;
+    effectiveRecords.forEach(r => {
+      const sit = normalize(r[COL_SITUACAO]).toUpperCase();
+      if(sit === 'ATIVO') ativos++;
+      else if(sit === 'DEMITIDO') demitidos++;
+      empresasSet.add(normalize(r[COL_EMPRESA]) || '(sem empresa)');
+      const c = normalize(r[COL_CONFORMIDADE]);
+      if(c === 'Regular') reg++;
+      else if(c === 'Irregular') irr++;
+      else sr++;
+    });
+
+    el('heroTotal').textContent = total;
+
+    const cards = [
+      {label:'Total de Colaboradores', value: total, cls:''},
+      {label:'Empresas', value: empresasSet.size, cls:'neutral'},
+      {label:'Ativos', value: ativos, sub: total ? Math.round(ativos/total*100)+'% do total' : '', cls:'ok'},
+      {label:'Demitidos', value: demitidos, sub: total ? Math.round(demitidos/total*100)+'% do total' : '', cls:'danger'}
+    ];
+    el('kpiGrid').innerHTML = cards.map(c => `
+      <div class="kpi-card ${c.cls}">
+        <div class="label">${c.label}</div>
+        <div class="value">${c.value}</div>
+        ${c.sub ? `<div class="sub ${c.cls}">${c.sub}</div>` : ''}
+      </div>
+    `).join('');
+  }
+
+  function renderDonuts(){
+    const total = effectiveRecords.length;
+    let ativos = 0, demitidos = 0, outros = 0;
+    let reg = 0, irr = 0, sr = 0;
+    let fixo = 0, spot = 0, outroContrato = 0;
+    effectiveRecords.forEach(r => {
+      const sit = normalize(r[COL_SITUACAO]).toUpperCase();
+      if(sit === 'ATIVO') ativos++;
+      else if(sit === 'DEMITIDO') demitidos++;
+      else outros++;
+      const c = normalize(r[COL_CONFORMIDADE]);
+      if(c === 'Regular') reg++;
+      else if(c === 'Irregular') irr++;
+      else sr++;
+      const tipo = classifyContrato(r[COL_PROJETO]);
+      if(tipo === 'Fixo') fixo++;
+      else if(tipo === 'Spot') spot++;
+      else outroContrato++;
+    });
+
+    const situacaoSegs = [
+      {label:'Ativo', value: ativos, color: COLORS.ok},
+      {label:'Demitido', value: demitidos, color: COLORS.danger}
+    ];
+    if(outros > 0) situacaoSegs.push({label:'Outros', value: outros, color: COLORS.neutral});
+    renderDonutBlock('donutSituacao', 'donutSituacaoTotal', 'legendSituacao', situacaoSegs, total);
+
+    const conformidadeSegs = [
+      {label:'Regular', value: reg, color: COLORS.ok},
+      {label:'Irregular', value: irr, color: COLORS.warn},
+      {label:'Sem revisão', value: sr, color: COLORS.neutral}
+    ];
+    renderDonutBlock('donutConformidade', 'donutConformidadeTotal', 'legendConformidade', conformidadeSegs, total);
+
+    const contratoSegs = [
+      {label:'Fixo', value: fixo, color: COLORS.ok},
+      {label:'Spot', value: spot, color: COLORS.warn}
+    ];
+    if(outroContrato > 0) contratoSegs.push({label:'Outro', value: outroContrato, color: COLORS.neutral});
+    renderDonutBlock('donutContrato', 'donutContratoTotal', 'legendContrato', contratoSegs, total);
+  }
+
+  function renderEmpresaRanking(){
+    const byEmpresa = groupBy(effectiveRecords, r => normalize(r[COL_EMPRESA]) || '(sem empresa)');
+    const empresaData = [];
+    byEmpresa.forEach((rows, empresa) => empresaData.push({label: empresa, value: rows.length}));
+    empresaData.sort((a,b) => b.value - a.value);
+    renderRanking('rankEmpresa', 'rankEmpresaMore', empresaData, COLORS.accent);
+  }
+
+  function renderEmpresaTable(){
+    const grouped = groupBy(effectiveRecords, r => normalize(r[COL_EMPRESA]) || '(sem empresa)');
+    const rowsData = [];
+    grouped.forEach((rows, empresa) => {
+      let reg=0, irr=0, sr=0;
+      rows.forEach(r => {
+        const c = normalize(r[COL_CONFORMIDADE]);
+        if(c === 'Regular') reg++;
+        else if(c === 'Irregular') irr++;
+        else sr++;
+      });
+      rowsData.push({empresa, total: rows.length, reg, irr, sr});
+    });
+    rowsData.sort((a,b) => b.total - a.total);
+
+    el('empresaCount').textContent = rowsData.length + ' empresa' + (rowsData.length===1?'':'s');
+
+    el('empresaTableBody').innerHTML = rowsData.map(d => {
+      const pReg = d.total ? (d.reg/d.total*100) : 0;
+      const pIrr = d.total ? (d.irr/d.total*100) : 0;
+      const pSr = d.total ? (d.sr/d.total*100) : 0;
+      return `
+        <tr>
+          <td class="name">${escapeHtml(d.empresa)}</td>
+          <td class="num">${d.total}</td>
+          <td class="num">${d.reg}</td>
+          <td class="num">${d.irr}</td>
+          <td class="num">${d.sr}</td>
+          <td class="bar-cell">
+            <div class="stackbar">
+              <span class="seg-ok" style="width:${pReg}%"></span>
+              <span class="seg-warn" style="width:${pIrr}%"></span>
+              <span class="seg-neutral" style="width:${pSr}%"></span>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderColaboradoresPorClassificacao(){
+    const buckets = new Map(); // categoria -> array de registros brutos
+    effectiveRecords.forEach(r => {
+      const empresa = normalize(r[COL_EMPRESA]) || '(sem empresa)';
+      const categoria = companyClassification[empresa] || 'Sem classificação';
+      if(!buckets.has(categoria)) buckets.set(categoria, []);
+      buckets.get(categoria).push(r);
+    });
+
+    const categorias = Array.from(buckets.keys()).sort((a, b) => {
+      if(a === 'Sem classificação') return 1;
+      if(b === 'Sem classificação') return -1;
+      return buckets.get(b).length - buckets.get(a).length;
+    });
+
+    let uid = 0;
+    el('colaboradoresPorClassificacao').innerHTML = categorias.map(categoria => {
+      const registrosCategoria = buckets.get(categoria);
+      const porFuncao = groupByCaseInsensitive(registrosCategoria, r => normalize(r[COL_CARGO]) || '(sem função)');
+      const funcoesData = [];
+      porFuncao.forEach(v => {
+        const nomes = v.items
+          .map(r => normalize(r[COL_COLABORADOR]) || '(sem nome)')
+          .sort((a,b) => a.localeCompare(b, 'pt-BR'));
+        funcoesData.push({funcao: v.label, total: v.items.length, nomes});
+      });
+      funcoesData.sort((a,b) => b.total - a.total || a.funcao.localeCompare(b.funcao, 'pt-BR'));
+
+      const rows = funcoesData.map(f => {
+        uid++;
+        const detailId = 'funcao-detail-' + uid;
+        return `
+        <tr class="funcao-row" data-target="${detailId}">
+          <td class="name"><span class="funcao-arrow">▸</span> ${escapeHtml(f.funcao)}</td>
+          <td class="num">${f.total}</td>
+        </tr>
+        <tr class="funcao-detail-row" id="${detailId}" style="display:none;">
+          <td colspan="2" class="funcao-names">${f.nomes.map(n => `<div class="funcao-name-line">${escapeHtml(n)}</div>`).join('')}</td>
+        </tr>
+      `;
+      }).join('');
+      return `
+        <section class="block">
+          <div class="block-head">
+            <h2>${escapeHtml(categoria)}</h2>
+            <span class="count">${registrosCategoria.length} colaborador${registrosCategoria.length===1?'':'es'} · ${funcoesData.length} função${funcoesData.length===1?'':'ões'}</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Função</th>
+                <th class="num">Quantidade</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </section>
+      `;
+    }).join('');
+  }
+
+  function renderClassificacaoTable(){
+    const buckets = new Map(); // categoria -> {empresas:Set, total, ativos, demitidos}
+    effectiveRecords.forEach(r => {
+      const empresa = normalize(r[COL_EMPRESA]) || '(sem empresa)';
+      const categoria = companyClassification[empresa] || 'Sem classificação';
+      if(!buckets.has(categoria)) buckets.set(categoria, {empresas: new Set(), total: 0, ativos: 0, demitidos: 0});
+      const b = buckets.get(categoria);
+      b.empresas.add(empresa);
+      b.total++;
+      const sit = normalize(r[COL_SITUACAO]).toUpperCase();
+      if(sit === 'ATIVO') b.ativos++;
+      else if(sit === 'DEMITIDO') b.demitidos++;
+    });
+
+    const rowsData = [];
+    buckets.forEach((b, categoria) => rowsData.push({categoria, empresas: b.empresas.size, total: b.total, ativos: b.ativos, demitidos: b.demitidos}));
+    rowsData.sort((a,b) => b.total - a.total);
+
+    el('classificacaoCount').textContent = rowsData.length + ' classificaç' + (rowsData.length===1?'ão':'ões');
+
+    el('classificacaoTableBody').innerHTML = rowsData.map(d => `
+      <tr>
+        <td class="name">${escapeHtml(d.categoria)}</td>
+        <td class="num">${d.empresas}</td>
+        <td class="num">${d.total}</td>
+        <td class="num">${d.ativos}</td>
+        <td class="num">${d.demitidos}</td>
+      </tr>
+    `).join('');
+
+    const classificadas = Object.keys(companyClassification).length;
+    el('classifyStatus').textContent = classificationCategories.length
+      ? classificationCategories.length + ' classificação(ões) — ' + classificadas + ' empresa(s) classificada(s)'
+      : 'Nenhuma classificação criada ainda';
+  }
+
+  render();
+})();
+</script>
+
+</body>
+</html>
