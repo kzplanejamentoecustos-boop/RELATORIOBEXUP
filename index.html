@@ -1240,7 +1240,7 @@
       });
       ws.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
       ws.columns = [
-        {width: 30}, {width: 30}, {width: 16}, {width: 12}, {width: 12}
+        {width: 30}, {width: 30}, {width: 30}, {width: 12}, {width: 12}
       ];
 
       // Banner principal
@@ -1301,22 +1301,24 @@
         });
         ws.mergeCells(catRow.number, 1, catRow.number, 5);
 
-        const funcHeader = ws.addRow(['Função', 'Quantidade']);
-        styleTableHeader(funcHeader, 2);
+        const funcHeader = ws.addRow(['Função', 'Quantidade', 'Empresa']);
+        styleTableHeader(funcHeader, 3);
 
         linhas.forEach((l, i) => {
-          const row = ws.addRow([l.funcao, l.total]);
-          styleDataRow(row, 2, i % 2 === 1);
+          const row = ws.addRow([l.funcao, l.total, '']);
+          styleDataRow(row, 3, i % 2 === 1);
           row.getCell(1).font = {bold:true};
 
           const nomes = l.items
-            .map(r => normalize(r[COL_COLABORADOR]) || '(sem nome)')
-            .sort((a,b) => a.localeCompare(b, 'pt-BR'));
-          nomes.forEach(nome => {
-            const nameRow = ws.addRow(['   ' + nome]);
+            .map(r => ({
+              nome: normalize(r[COL_COLABORADOR]) || '(sem nome)',
+              empresa: normalize(r[COL_EMPRESA]) || '(sem empresa)'
+            }))
+            .sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+          nomes.forEach(item => {
+            const nameRow = ws.addRow(['   ' + item.nome, l.funcao, item.empresa]);
             nameRow.outlineLevel = 1;
             nameRow.hidden = true;
-            ws.mergeCells(nameRow.number, 1, nameRow.number, 2);
             nameRow.eachCell({includeEmpty:true}, cell => {
               cell.font = {italic:true, size:10, color:{argb:'FF6B7280'}};
               cell.border = thinBorder;
