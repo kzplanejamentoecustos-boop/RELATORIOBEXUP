@@ -789,7 +789,9 @@
   const el = (id) => document.getElementById(id);
   const setStatus = (msg) => { el('statusLine').textContent = msg; };
   const normalize = (v) => (v === undefined || v === null) ? '' : String(v).trim();
-  const escapeHtml = (str) => String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const escapeHtml = (str) => String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  // Logo: só imagem embutida (data:image em base64). Qualquer outro conteúdo é ignorado.
+  const logoSegura = (v) => (typeof v === 'string' && /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+\/=]+$/i.test(v)) ? v : '';
 
   // ---------- Import XLSX ----------
   el('xlsxInput').addEventListener('change', function(e){
@@ -979,7 +981,7 @@
               <div style="font-weight:600;font-size:13px;">${escapeHtml(d.name || item.id)}</div>
               <div style="font-size:11px;color:var(--ink-soft);">${escapeHtml(savedDate)} · ${qtd} registro(s)</div>
             </div>
-            <button class="primary cloud-load-item" data-id="${item.id}">Carregar</button>
+            <button class="primary cloud-load-item" data-id="${escapeHtml(item.id)}">Carregar</button>
           </div>
         `;
       }).join('');
@@ -1033,7 +1035,8 @@
     el('headerEyebrow').textContent = headerSettings.eyebrow || '';
     el('headerEyebrow').style.display = headerSettings.eyebrow ? '' : 'none';
     const slot = el('headerLogoSlot');
-    slot.innerHTML = headerSettings.logo ? `<img src="${headerSettings.logo}" alt="Logo">` : '';
+    const logo = logoSegura(headerSettings.logo);
+    slot.innerHTML = logo ? `<img src="${logo}" alt="Logo">` : '';
   }
 
   let pendingLogoDataUrl = undefined; // undefined = não alterado nesta sessão do modal
@@ -1043,8 +1046,9 @@
     el('headerTitleInput').value = headerSettings.title || '';
     el('headerEyebrowInput').value = headerSettings.eyebrow || '';
     const preview = el('headerLogoPreview');
-    preview.innerHTML = headerSettings.logo
-      ? `<img src="${headerSettings.logo}" style="max-width:146px;max-height:146px;object-fit:contain;">`
+    const logo = logoSegura(headerSettings.logo);
+    preview.innerHTML = logo
+      ? `<img src="${logo}" style="max-width:146px;max-height:146px;object-fit:contain;">`
       : '<span style="font-size:11px;color:var(--ink-soft);">sem logo</span>';
     el('headerModal').classList.add('active');
   });
@@ -1060,7 +1064,7 @@
     const reader = new FileReader();
     reader.onload = function(evt){
       pendingLogoDataUrl = evt.target.result;
-      el('headerLogoPreview').innerHTML = `<img src="${pendingLogoDataUrl}" style="max-width:146px;max-height:146px;object-fit:contain;">`;
+      el('headerLogoPreview').innerHTML = `<img src="${logoSegura(pendingLogoDataUrl)}" style="max-width:146px;max-height:146px;object-fit:contain;">`;
     };
     reader.readAsDataURL(file);
   });
